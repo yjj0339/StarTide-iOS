@@ -13,7 +13,7 @@ final class StarTideTests: XCTestCase {
     }
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: root) }
     func testSceneRoundTripAndIndependentBackup() throws {
-        let scene = StarScene(name: "测试星云", parameters: .nebula)
+        let scene = StarScene(name: "测试星云", parameters: .nebula, createdAt: Date(timeIntervalSince1970: 1_700_000_000), updatedAt: Date(timeIntervalSince1970: 1_700_000_000))
         try storage.save(LibraryPayload(scenes: [scene], settings: AppSettings(theme: .light)))
         XCTAssertEqual(try storage.load()?.scenes, [scene])
         let backup = try storage.backupNow(LibraryPayload(scenes: [scene], settings: AppSettings()))
@@ -34,7 +34,7 @@ final class StarTideTests: XCTestCase {
         XCTAssertEqual(storage.backups().count, 0)
     }
     func testRestoreValidBackupPreservesCorruptOriginal() throws {
-        let original = StarScene(name: "原始作品", parameters: .binary)
+        let original = StarScene(name: "原始作品", parameters: .binary, createdAt: Date(timeIntervalSince1970: 1_700_000_100), updatedAt: Date(timeIntervalSince1970: 1_700_000_100))
         try storage.save(LibraryPayload(scenes: [original], settings: AppSettings()))
         let backup = try storage.backupNow(LibraryPayload(scenes: [original], settings: AppSettings()))
         try Data("bad-main".utf8).write(to: storage.activeURL)
@@ -45,7 +45,7 @@ final class StarTideTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: recovery[0]), Data("bad-main".utf8))
     }
     func testChecksumRejectsTamperingWithoutOverwritingCurrentLibrary() throws {
-        let current = StarScene(name: "当前作品", parameters: .gallery)
+        let current = StarScene(name: "当前作品", parameters: .gallery, createdAt: Date(timeIntervalSince1970: 1_700_000_200), updatedAt: Date(timeIntervalSince1970: 1_700_000_200))
         try storage.save(LibraryPayload(scenes: [current], settings: AppSettings()))
         let backup = try storage.backupNow(LibraryPayload(scenes: [current], settings: AppSettings()))
         let data = try Data(contentsOf: backup.url)
