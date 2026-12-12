@@ -40,14 +40,48 @@ struct BackupsView: View {
                     }
                 } header: { Text("安全备份") } footer: { Text("恢复前会再次校验备份，并把当前原始文件另存到找回目录。不会在未校验时覆盖数据。") }
             }.navigationTitle(recoveryMode ? "找回我的星海" : "安全备份").navigationBarTitleDisplayMode(.inline)
+            .environment(\.locale, Locale(identifier: "zh_CN"))
             .toolbar { if !recoveryMode { ToolbarItem(placement: .cancellationAction) { Button("完成") { dismiss() } } } }
             .onAppear { backups = library.storage.backups() }
-            .confirmationDialog("恢复这份备份？", isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
-                Button("校验并恢复") { if let backup = selected { library.restore(backup); if library.state == .ready { onRestored?() } }; selected = nil }
-                Button("取消", role: .cancel) { selected = nil }
-            } message: { Text("当前库会先完整保留，不会直接消失。") }
+            .sheet(item: $selected) { backup in
+                RestoreConfirmationView(backup: backup, cancel: { selected = nil }, restore: {
+                    library.restore(backup)
+                    selected = nil
+                    if library.state == .ready { onRestored?() }
+                })
+            }
             .sheet(item: $exportURL) { url in ShareSheet(items: [url]) }
         }
+    }
+}
+
+private struct RestoreConfirmationView: View {
+    let backup: BackupInfo
+    let cancel: () -> Void
+    let restore: () -> Void
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 24) {
+                Image(systemName: "checkmark.shield.fill").font(.system(size: 54)).foregroundStyle(.indigo).padding(.top, 22)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("恢复这片星海").font(.largeTitle.bold())
+                    Text("将重新校验 \(backup.sceneCount) 个作品及完整性摘要，校验通过后才会恢复。").foregroundStyle(.secondary)
+                }
+                VStack(alignment: .leading, spacing: 9) {
+                    Label("原始文件另行保留", systemImage: "externaldrive.fill")
+                    Text("当前作品库会先复制到找回目录，不会因恢复而直接消失。未通过校验时，不会覆盖现有文件。").font(.footnote).foregroundStyle(.secondary)
+                }.padding(18).starGlass(cornerRadius: 22)
+                Spacer()
+                VStack(spacing: 12) {
+                    Button(action: restore) { Label("校验并恢复", systemImage: "checkmark.shield").frame(maxWidth: .infinity).padding(.vertical, 6) }
+                        .buttonStyle(.borderedProminent).controlSize(.large).tint(.indigo).accessibilityIdentifier("confirm-restore")
+                    Button("取消", role: .cancel, action: cancel).frame(maxWidth: .infinity).accessibilityIdentifier("cancel-restore")
+                }
+            }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+            .navigationTitle("确认恢复").navigationBarTitleDisplayMode(.inline)
+            .environment(\.locale, Locale(identifier: "zh_CN"))
+        }.presentationDetents([.medium, .large])
     }
 }
 
@@ -55,6 +89,11 @@ extension URL: Identifiable { public var id: String { absoluteString } }
 
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
-    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        controller.view.accessibilityIdentifier = "share-sheet"
+        controller.view.accessibilityLabel = "系统分享"
+        return controller
+    }
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }

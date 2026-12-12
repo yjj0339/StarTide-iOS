@@ -169,7 +169,7 @@ final class UniverseRenderer: NSObject, MTKViewDelegate {
             aspect: Float(view.bounds.width / max(view.bounds.height, 1)),
             hue: Float(parameters.hue),
             bloom: reducedEffects ? 0.5 : 1,
-            pointScale: max(1.5, scale * 1.25),
+            pointScale: max(1.5, scale * 1.9),
             isLight: isLight ? 1 : 0,
             reducedEffects: reducedEffects ? 1 : 0,
             kind: UInt32(parameters.kind.index)

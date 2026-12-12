@@ -16,7 +16,7 @@ final class StarTideTests: XCTestCase {
         let scene = StarScene(name: "测试星云", parameters: .nebula, createdAt: Date(timeIntervalSince1970: 1_700_000_000), updatedAt: Date(timeIntervalSince1970: 1_700_000_000))
         try storage.save(LibraryPayload(scenes: [scene], settings: AppSettings(theme: .light)))
         XCTAssertEqual(try storage.load()?.scenes, [scene])
-        let backup = try storage.backupNow(LibraryPayload(scenes: [scene], settings: AppSettings()))
+        let backup = try storage.backupNow(LibraryPayload(scenes: [scene], settings: AppSettings(theme: .light)))
         try storage.save(LibraryPayload(scenes: [], settings: AppSettings()))
         let recovered = try storage.restore(from: backup.url)
         XCTAssertEqual(recovered.scenes.first?.name, "测试星云")
@@ -123,7 +123,9 @@ final class StarTideTests: XCTestCase {
         store.load()
         guard case .recoveryNeeded = store.state else { return XCTFail("应进入恢复状态") }
         store.saveScene(named: "不应覆盖", parameters: .gallery)
-        XCTAssertTrue(store.scenes.isEmpty)
+        XCTAssertEqual(store.scenes.map(\.name), ["旧作品"])
+        XCTAssertEqual(store.message, "请先处理旧数据恢复，不会覆盖旧作品库。")
+        XCTAssertEqual(try Data(contentsOf: storage.activeURL), Data("damaged".utf8))
         XCTAssertThrowsError(try storage.load())
     }
 }

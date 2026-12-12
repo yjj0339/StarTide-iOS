@@ -9,8 +9,6 @@ jobs:
   test-and-package:
     runs-on: macos-latest
     timeout-minutes: 45
-    env:
-      STARTIDE_SCREENSHOT_DIR: /Users/runner/work/StarTide-iOS/StarTide-iOS/Artifacts/Screenshots
     steps:
       - uses: actions/checkout@v4
       - name: 使用最新正式版 Xcode
@@ -34,33 +32,82 @@ jobs:
       - name: 运行单元测试与全页面截图
         run: |
           set -o pipefail
-          mkdir -p Artifacts/Screenshots
+          set +e
           xcodebuild -project StarTide.xcodeproj -scheme StarTide -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO test-without-building -resultBundlePath Artifacts/StarTide.xcresult | tee Artifacts-test.log
-      - name: 构建真机未签名 IPA
+          TEST_STATUS=$?
+          echo "xcodebuild_test_exit=$TEST_STATUS" >> Artifacts-test.log
+          exit "$TEST_STATUS"
+      - name: 从测试结果正式导出截图附件
+        if: always()
+        run: |
+          set -euo pipefail
+          test -d Artifacts/StarTide.xcresult
+          xcrun xcresulttool export attachments --path Artifacts/StarTide.xcresult --output-path Artifacts/Screenshots
+          find Artifacts/Screenshots -type f -name '*.png' -print
+          PNG_COUNT=$(find Artifacts/Screenshots -type f -name '*.png' | wc -l | tr -d ' ')
+          echo "PNG_COUNT=$PNG_COUNT" | tee Artifacts/screenshot-validation.txt
+          test "$PNG_COUNT" -ge 19
+      - name: 构建并核验真机未签名 IPA
         run: |
           set -euo pipefail
           xcodebuild -project StarTide.xcodeproj -scheme StarTide -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath DeviceBuild CODE_SIGNING_ALLOWED=NO MARKETING_VERSION='1.0.${{ github.run_number }}' CURRENT_PROJECT_VERSION='${{ github.run_number }}' build
           mkdir -p Artifacts/Payload
           cp -R DeviceBuild/Build/Products/Release-iphoneos/StarTide.app Artifacts/Payload/
+          APP=Artifacts/Payload/StarTide.app
+          INFO="$APP/Info.plist"
+          BINARY="$APP/StarTide"
+          ARCHS=$(lipo -archs "$BINARY")
+          PLATFORM=$(plutil -extract DTPlatformName raw -o - "$INFO")
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO")
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$INFO")
+          test "$ARCHS" = 'arm64'
+          test "$PLATFORM" = 'iphoneos'
+          test "$VERSION" = '1.0.${{ github.run_number }}'
+          test "$BUILD" = '${{ github.run_number }}'
+          test ! -d "$APP/_CodeSignature"
+          test ! -f "$APP/embedded.mobileprovision"
+          if codesign -dv "$APP" > Artifacts/codesign-check.log 2>&1; then
+            echo '错误：IPA 不应包含有效签名'
+            exit 1
+          fi
+          {
+            echo '星潮未签名真机 IPA 核验'
+            echo "平台：$PLATFORM"
+            echo "实际二进制架构：$ARCHS"
+            echo "版本：$VERSION"
+            echo "构建号：$BUILD"
+            echo '有效代码签名：无（codesign 检查返回失败，符合未签名交付要求）'
+            echo '内嵌签名描述文件：无'
+            file "$BINARY"
+          } | tee Artifacts/IPA-validation.txt
           cd Artifacts
           zip -qry StarTide-unsigned.ipa Payload
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/StarTide.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/StarTide.app/Info.plist
-          file Payload/StarTide.app/StarTide
-      - name: 上传测试报告与模拟器截图
+          unzip -t StarTide-unsigned.ipa
+      - name: 上传逐页截图
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: StarTide-tests-and-screenshots-${{ github.run_number }}
+          name: StarTide-screenshots-${{ github.run_number }}
+          path: |
+            Artifacts/Screenshots
+            Artifacts/screenshot-validation.txt
+            Artifacts-test.log
+          if-no-files-found: warn
+      - name: 上传完整测试报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: StarTide-test-report-${{ github.run_number }}
           path: |
             Artifacts/StarTide.xcresult
-            Artifacts/Screenshots/*.png
             Artifacts-build.log
             Artifacts-test.log
           if-no-files-found: warn
-      - name: 上传未签名 IPA
+      - name: 上传未签名 IPA 与核验报告
         uses: actions/upload-artifact@v4
         with:
           name: StarTide-unsigned-${{ github.run_number }}
-          path: Artifacts/StarTide-unsigned.ipa
+          path: |
+            Artifacts/StarTide-unsigned.ipa
+            Artifacts/IPA-validation.txt
           if-no-files-found: error
