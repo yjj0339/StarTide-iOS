@@ -33,6 +33,7 @@ final class StarTideUITests: XCTestCase {
         app.buttons["取消"].tap()
         app.buttons["save-button"].tap()
         let name = app.textFields["scene-name"]; XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap()
+        if let existing = name.value as? String, !existing.isEmpty { name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count)) }
         name.typeText("静谧星海")
         app.buttons["confirm-save"].tap()
         XCTAssertTrue(app.alerts["星潮"].waitForExistence(timeout: 8)); app.alerts["星潮"].buttons["好"].tap()
