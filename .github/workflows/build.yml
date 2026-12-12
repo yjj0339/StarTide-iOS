@@ -1,0 +1,64 @@
+name: 构建、测试与截图
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-and-package:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      STARTIDE_SCREENSHOT_DIR: /Users/runner/work/StarTide-iOS/StarTide-iOS/Artifacts/Screenshots
+    steps:
+      - uses: actions/checkout@v4
+      - name: 使用最新正式版 Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate
+      - name: 启动最新 iOS 模拟器
+        id: simulator
+        run: |
+          set -euo pipefail
+          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; data=json.load(sys.stdin); devices=[(runtime,item) for runtime,items in data["devices"].items() if ".iOS-" in runtime for item in items if item["isAvailable"]]; devices.sort(key=lambda pair: pair[0]); matches=[item for runtime,item in devices if item["name"] == "iPhone 16 Pro"]; item=matches[-1] if matches else devices[-1][1]; print(item["udid"])')
+          echo "udid=$DEVICE_ID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+      - name: 编译应用和测试
+        run: |
+          set -o pipefail
+          xcodebuild -project StarTide.xcodeproj -scheme StarTide -configuration Debug -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO MARKETING_VERSION='1.0.${{ github.run_number }}' CURRENT_PROJECT_VERSION='${{ github.run_number }}' build-for-testing | tee Artifacts-build.log
+      - name: 运行单元测试与全页面截图
+        run: |
+          set -o pipefail
+          mkdir -p Artifacts/Screenshots
+          xcodebuild -project StarTide.xcodeproj -scheme StarTide -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO test-without-building -resultBundlePath Artifacts/StarTide.xcresult | tee Artifacts-test.log
+      - name: 构建真机未签名 IPA
+        run: |
+          set -euo pipefail
+          xcodebuild -project StarTide.xcodeproj -scheme StarTide -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath DeviceBuild CODE_SIGNING_ALLOWED=NO MARKETING_VERSION='1.0.${{ github.run_number }}' CURRENT_PROJECT_VERSION='${{ github.run_number }}' build
+          mkdir -p Artifacts/Payload
+          cp -R DeviceBuild/Build/Products/Release-iphoneos/StarTide.app Artifacts/Payload/
+          cd Artifacts
+          zip -qry StarTide-unsigned.ipa Payload
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/StarTide.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/StarTide.app/Info.plist
+          file Payload/StarTide.app/StarTide
+      - name: 上传测试报告与模拟器截图
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: StarTide-tests-and-screenshots-${{ github.run_number }}
+          path: |
+            Artifacts/StarTide.xcresult
+            Artifacts/Screenshots/*.png
+          if-no-files-found: warn
+      - name: 上传未签名 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: StarTide-unsigned-${{ github.run_number }}
+          path: Artifacts/StarTide-unsigned.ipa
+          if-no-files-found: error

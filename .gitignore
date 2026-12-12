@@ -1,0 +1,29 @@
+# 工程与本机构建
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+.build/
+.swiftpm/
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+.DS_Store
+
+# 打包、截图与视觉工作文件
+Artifacts/
+Screenshots/
+*.ipa
+*.app/
+*.dSYM/
+.dream-loop/
+
+# 凭据和签名文件
+.env
+.env.*
+*.p12
+*.pfx
+*.mobileprovision
+*.cer
+*.key
+*.pem
+id_rsa*
