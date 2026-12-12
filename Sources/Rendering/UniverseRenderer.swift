@@ -219,7 +219,7 @@ final class UniverseController: ObservableObject {
     @Published var isPlaying = true { didSet { renderer?.isPlaying = isPlaying } }
     @Published var isLight = false { didSet { renderer?.isLight = isLight } }
     @Published var statusMessage: String?
-    let renderer: UniverseRenderer?
+    private(set) var renderer: UniverseRenderer?
     init(view: MTKView? = nil) {
         if let view {
             renderer = UniverseRenderer(metalView: view)
@@ -230,6 +230,7 @@ final class UniverseController: ObservableObject {
     }
     func attach(_ view: MTKView) -> UniverseRenderer? {
         let renderer = UniverseRenderer(metalView: view)
+        self.renderer = renderer
         renderer?.configure(parameters, reset: true)
         renderer?.isPlaying = isPlaying
         renderer?.isLight = isLight

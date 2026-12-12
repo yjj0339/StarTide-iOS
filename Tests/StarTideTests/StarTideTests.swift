@@ -1,5 +1,6 @@
 import XCTest
 import Metal
+import MetalKit
 import simd
 @testable import StarTide
 
@@ -99,6 +100,18 @@ final class StarTideTests: XCTestCase {
         XCTAssertEqual(MemoryLayout<SimulationUniforms>.stride, 56)
         XCTAssertEqual(MemoryLayout<SimulationUniforms>.offset(of: \.touch), 24)
         XCTAssertEqual(MemoryLayout<RenderUniforms>.stride, 40)
+    }
+    @MainActor func testAttachedRendererReceivesControlChanges() throws {
+        let view = MTKView(frame: CGRect(x: 0, y: 0, width: 320, height: 640), device: MTLCreateSystemDefaultDevice())
+        let controller = UniverseController()
+        let renderer = try XCTUnwrap(controller.attach(view))
+        controller.parameters = .nebula
+        controller.isPlaying = false
+        controller.isLight = true
+        XCTAssertTrue(controller.renderer === renderer)
+        XCTAssertEqual(renderer.parameters, .nebula)
+        XCTAssertFalse(renderer.isPlaying)
+        XCTAssertTrue(renderer.isLight)
     }
     @MainActor func testStoreDoesNotCommitWhileRecoveryIsRequired() {
         let store = SceneLibraryStore(storage: storage)
