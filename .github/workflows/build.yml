@@ -23,7 +23,7 @@ jobs:
         id: simulator
         run: |
           set -euo pipefail
-          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; data=json.load(sys.stdin); devices=[(runtime,item) for runtime,items in data["devices"].items() if ".iOS-" in runtime for item in items if item["isAvailable"]]; devices.sort(key=lambda pair: pair[0]); matches=[item for runtime,item in devices if item["name"] == "iPhone 16 Pro"]; item=matches[-1] if matches else devices[-1][1]; print(item["udid"])')
+          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; data=json.load(sys.stdin); devices=[(runtime,item) for runtime,items in data["devices"].items() if ".iOS-" in runtime for item in items if item["isAvailable"]]; devices.sort(key=lambda pair: pair[0]); matches=[item for runtime,item in devices if item["name"].startswith("iPhone")]; item=matches[-1] if matches else devices[-1][1]; print(item["udid"])')
           echo "udid=$DEVICE_ID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$DEVICE_ID" || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
@@ -55,6 +55,8 @@ jobs:
           path: |
             Artifacts/StarTide.xcresult
             Artifacts/Screenshots/*.png
+            Artifacts-build.log
+            Artifacts-test.log
           if-no-files-found: warn
       - name: 上传未签名 IPA
         uses: actions/upload-artifact@v4

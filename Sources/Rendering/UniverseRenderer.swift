@@ -161,7 +161,7 @@ final class UniverseRenderer: NSObject, MTKViewDelegate {
             reset: UInt32(needsReset ? 1 : 0)
         )
         let index = frameIndex % 3
-        simulationBuffers[index].contents().copyMemory(of: &simulation, byteCount: MemoryLayout<SimulationUniforms>.stride)
+        simulationBuffers[index].contents().copyMemory(from: &simulation, byteCount: MemoryLayout<SimulationUniforms>.stride)
         let scale = Float(view.contentScaleFactor)
         var render = RenderUniforms(
             viewport: SIMD2(Float(view.drawableSize.width), Float(view.drawableSize.height)),
@@ -174,7 +174,7 @@ final class UniverseRenderer: NSObject, MTKViewDelegate {
             reducedEffects: reducedEffects ? 1 : 0,
             kind: UInt32(parameters.kind.index)
         )
-        renderBuffers[index].contents().copyMemory(of: &render, byteCount: MemoryLayout<RenderUniforms>.stride)
+        renderBuffers[index].contents().copyMemory(from: &render, byteCount: MemoryLayout<RenderUniforms>.stride)
         if let encoder = command.makeComputeCommandEncoder() {
             encoder.label = "引力模拟"
             encoder.setComputePipelineState(simulationPipeline)

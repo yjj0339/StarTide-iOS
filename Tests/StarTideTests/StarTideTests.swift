@@ -1,4 +1,6 @@
 import XCTest
+import Metal
+import simd
 @testable import StarTide
 
 final class StarTideTests: XCTestCase {
@@ -59,6 +61,36 @@ final class StarTideTests: XCTestCase {
             XCTAssertLessThanOrEqual(parameters.gravity, 2.5)
             XCTAssertEqual(parameters.particleCount, 65_536)
             XCTAssertEqual(parameters.speed, 0.1)
+        }
+    }
+    func testMetalComputeInitializesAndAppliesTouchGravity() throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let library = try XCTUnwrap(device.makeDefaultLibrary())
+        let function = try XCTUnwrap(library.makeFunction(name: "simulate"))
+        let pipeline = try device.makeComputePipelineState(function: function)
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let buffer = try XCTUnwrap(device.makeBuffer(length: MemoryLayout<Particle>.stride * 4096, options: .storageModeShared))
+        let command = try XCTUnwrap(queue.makeCommandBuffer())
+        var uniforms = SimulationUniforms(dt: 1.0 / 60.0, time: 0, gravity: 1.2, swirl: 1.3, turbulence: 0.1, count: 4096, touch: SIMD2<Float>(0.4, 0.2), secondary: .zero, touchStrength: 1, interacting: 0, kind: 0, reset: 1)
+        func encode() throws {
+            let encoder = try XCTUnwrap(command.makeComputeCommandEncoder())
+            encoder.setComputePipelineState(pipeline)
+            encoder.setBuffer(buffer, offset: 0, index: 0)
+            withUnsafePointer(to: &uniforms) { encoder.setBytes($0, length: MemoryLayout<SimulationUniforms>.stride, index: 1) }
+            encoder.dispatchThreads(MTLSize(width: 4096, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: 256, height: 1, depth: 1))
+            encoder.endEncoding()
+        }
+        try encode()
+        uniforms.reset = 0; uniforms.interacting = 1
+        try encode()
+        command.commit(); command.waitUntilCompleted()
+        XCTAssertEqual(command.status, .completed)
+        let particles = buffer.contents().bindMemory(to: Particle.self, capacity: 4096)
+        for index in stride(from: 0, to: 4096, by: 97) {
+            XCTAssertTrue(particles[index].position.x.isFinite)
+            XCTAssertTrue(particles[index].position.y.isFinite)
+            XCTAssertGreaterThan(length(particles[index].velocity), 0)
+            XCTAssertLessThanOrEqual(abs(particles[index].position.x), 1.31)
         }
     }
     func testParticleAndUniformLayoutMatchMetal() {

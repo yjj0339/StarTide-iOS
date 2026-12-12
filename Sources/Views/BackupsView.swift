@@ -21,7 +21,7 @@ struct BackupsView: View {
                     } header: { Text("作品库未打开") }
                 }
                 Section {
-                    if backups.isEmpty { Text("尚未找到通过校验的备份。你可以返回创作，保存作品后再手动备份。").foregroundStyle(.secondary) }
+                    if backups.isEmpty { Text(recoveryMode ? "尚未找到通过校验的备份。请保留并导出原始数据，之后可用于数据修复。" : "尚未找到通过校验的备份。保存作品后，可在设置中手动备份。").foregroundStyle(.secondary) }
                     ForEach(backups) { backup in
                         Button { selected = backup } label: {
                             HStack { VStack(alignment: .leading, spacing: 5) { Text(backup.savedAt, format: .dateTime.year().month().day().hour().minute()).foregroundStyle(.primary); Text("\(backup.sceneCount) 个作品 · 完整性已校验").font(.caption).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "arrow.counterclockwise.circle").foregroundStyle(.indigo) }
