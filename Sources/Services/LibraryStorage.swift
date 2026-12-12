@@ -86,7 +86,9 @@ final class LibraryStorage {
         _ = try validate(pending)
         try data.write(to: url, options: .atomic)
         let readBack = try validate(url)
-        guard readBack.payload == payload else { throw StarTideError.storageUnavailable("写入后的数据与原作不一致") }
+        let expectedPayload = try encoder().encode(payload)
+        let verifiedPayload = try encoder().encode(readBack.payload)
+        guard verifiedPayload == expectedPayload else { throw StarTideError.storageUnavailable("写入后的数据与原作不一致") }
         try? manager.setAttributes([.protectionKey: FileProtectionType.completeUnlessOpen], ofItemAtPath: url.path)
         try? manager.removeItem(at: pending)
     }

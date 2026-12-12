@@ -95,8 +95,10 @@ final class StarTideTests: XCTestCase {
         }
     }
     func testParticleAndUniformLayoutMatchMetal() {
-        XCTAssertEqual(MemoryLayout<Particle>.stride, 40)
+        XCTAssertEqual(MemoryLayout<Particle>.stride, 48)
         XCTAssertEqual(MemoryLayout<Particle>.offset(of: \.color), 16)
+        XCTAssertEqual(MemoryLayout<Particle>.offset(of: \.size), 32)
+        XCTAssertEqual(MemoryLayout<Particle>.offset(of: \.seed), 36)
         XCTAssertEqual(MemoryLayout<SimulationUniforms>.stride, 56)
         XCTAssertEqual(MemoryLayout<SimulationUniforms>.offset(of: \.touch), 24)
         XCTAssertEqual(MemoryLayout<RenderUniforms>.stride, 40)
@@ -113,7 +115,8 @@ final class StarTideTests: XCTestCase {
         XCTAssertFalse(renderer.isPlaying)
         XCTAssertTrue(renderer.isLight)
     }
-    @MainActor func testStoreDoesNotCommitWhileRecoveryIsRequired() {
+    @MainActor func testStoreDoesNotCommitWhileRecoveryIsRequired() throws {
+        try storage.save(LibraryPayload(scenes: [StarScene(name: "旧作品", parameters: .gallery)], settings: AppSettings()))
         let store = SceneLibraryStore(storage: storage)
         XCTAssertEqual(store.state, .ready)
         try? Data("damaged".utf8).write(to: storage.activeURL)

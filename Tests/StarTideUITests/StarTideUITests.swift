@@ -44,6 +44,20 @@ final class StarTideUITests: XCTestCase {
         app.buttons["backup-now"].tap(); XCTAssertTrue(app.alerts["星潮"].waitForExistence(timeout: 8)); app.alerts["星潮"].buttons["好"].tap()
         app.buttons["manage-backups"].tap()
         XCTAssertTrue(app.navigationBars["安全备份"].waitForExistence(timeout: 5)); capture("06-安全备份")
+        let export = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'export-'")).firstMatch
+        XCTAssertTrue(export.waitForExistence(timeout: 5)); export.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["拷贝"].waitForExistence(timeout: 8)); capture("11-备份分享")
+    }
+    func testTouchDragCapturesTwoMoments() {
+        launch()
+        let canvas = app.otherElements["universe-canvas"]
+        XCTAssertTrue(canvas.waitForExistence(timeout: 15))
+        sleep(2); capture("09-触摸前")
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.38))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.58))
+        start.press(forDuration: 0.5, thenDragTo: end)
+        sleep(1); capture("10-触摸后")
+        XCTAssertTrue(canvas.exists)
     }
     func testCorruptLibraryRecoveryPath() {
         launch(recovery: true)

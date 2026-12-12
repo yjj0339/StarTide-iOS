@@ -27,6 +27,7 @@ struct UniverseView: UIViewRepresentable {
         let view = TouchMetalView(frame: .zero, device: MTLCreateSystemDefaultDevice())
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isMultipleTouchEnabled = false
+        view.isAccessibilityElement = true
         view.accessibilityIdentifier = "universe-canvas"
         view.accessibilityLabel = "可触摸的星河"
         view.accessibilityHint = "按住并拖动，吸引或推开星尘。"
@@ -41,8 +42,12 @@ struct UniverseView: UIViewRepresentable {
         return container
     }
     func updateUIView(_ uiView: UIView, context: Context) {
-        context.coordinator.renderer?.isLight = colorScheme == .light
-        DispatchQueue.main.async { controller.isLight = colorScheme == .light }
+        let light = colorScheme == .light
+        context.coordinator.renderer?.isLight = light
+        guard controller.isLight != light else { return }
+        DispatchQueue.main.async {
+            if controller.isLight != light { controller.isLight = light }
+        }
     }
     @MainActor final class Coordinator {
         private let controller: UniverseController
